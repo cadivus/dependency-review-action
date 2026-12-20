@@ -464,11 +464,13 @@ function getInvalidLicenseChanges(changes, licenses) {
         };
         const validityCache = new Map();
         for (const change of licensedChanges) {
-            const license = change.license;
             // should never happen since licensedChanges always have licenses but license is nullable in changes schema
-            if (license === null) {
+            if (change.license === null) {
                 continue;
             }
+            // some registries report licenses with non-canonical casing, so
+            // normalize them before validation
+            const license = spdx.normalizeLicenseCase(change.license);
             if (license === 'NOASSERTION') {
                 invalidLicenseChanges.unlicensed.push(change);
             }
@@ -1575,9 +1577,13 @@ exports.satisfiesAny = satisfiesAny;
 exports.satisfiesAll = satisfiesAll;
 exports.isValid = isValid;
 exports.cleanInvalidSPDX = cleanInvalidSPDX;
+exports.normalizeLicenseCase = normalizeLicenseCase;
 const spdxlib = __importStar(__nccwpck_require__(71452));
 const spdx_satisfies_1 = __importDefault(__nccwpck_require__(45131));
 const spdx_expression_parse_1 = __importDefault(__nccwpck_require__(93326));
+const spdx_license_ids_1 = __importDefault(__nccwpck_require__(75204));
+const deprecated_1 = __importDefault(__nccwpck_require__(3389));
+const spdx_exceptions_1 = __importDefault(__nccwpck_require__(53988));
 /*
  * NOTE: spdx-license-satisfies methods depend on spdx-expression-parse
  * which throws errors in the presence of any syntax trouble, unknown
@@ -1631,6 +1637,17 @@ const replaceOtherRegex = /(?<![\w-])OTHER(?![\w-])/g;
 // which ClearlyDefined adds to license strings
 function cleanInvalidSPDX(spdxExpr) {
     return spdxExpr.replace(replaceOtherRegex, 'LicenseRef-clearlydefined-OTHER');
+}
+// operators must be uppercase: the parser inside spdx-satisfies rejects
+// lowercase ones (unlike spdx-expression-parse v4), breaking allow/deny checks
+const operators = ['AND', 'OR', 'WITH'];
+const canonicalTokens = new Map([...deprecated_1.default, ...spdx_license_ids_1.default, ...spdx_exceptions_1.default, ...operators].map(id => [id.toLowerCase(), id]));
+const licenseTokenRegex = /[\w.-]+/g;
+// fixes the casing of known license IDs, e.g. `bsd-3-clause` becomes
+// `BSD-3-Clause`. Some registries (like pub.dev) report license IDs in
+// lowercase, which the case-sensitive SPDX parser rejects
+function normalizeLicenseCase(spdxExpr) {
+    return spdxExpr.replace(licenseTokenRegex, token => { var _a; return (_a = canonicalTokens.get(token.toLowerCase())) !== null && _a !== void 0 ? _a : token; });
 }
 
 
@@ -103587,9 +103604,13 @@ exports.satisfiesAny = satisfiesAny;
 exports.satisfiesAll = satisfiesAll;
 exports.isValid = isValid;
 exports.cleanInvalidSPDX = cleanInvalidSPDX;
+exports.normalizeLicenseCase = normalizeLicenseCase;
 const spdxlib = __importStar(__nccwpck_require__(71452));
 const spdx_satisfies_1 = __importDefault(__nccwpck_require__(45131));
 const spdx_expression_parse_1 = __importDefault(__nccwpck_require__(93326));
+const spdx_license_ids_1 = __importDefault(__nccwpck_require__(75204));
+const deprecated_1 = __importDefault(__nccwpck_require__(3389));
+const spdx_exceptions_1 = __importDefault(__nccwpck_require__(53988));
 /*
  * NOTE: spdx-license-satisfies methods depend on spdx-expression-parse
  * which throws errors in the presence of any syntax trouble, unknown
@@ -103643,6 +103664,17 @@ const replaceOtherRegex = /(?<![\w-])OTHER(?![\w-])/g;
 // which ClearlyDefined adds to license strings
 function cleanInvalidSPDX(spdxExpr) {
     return spdxExpr.replace(replaceOtherRegex, 'LicenseRef-clearlydefined-OTHER');
+}
+// operators must be uppercase: the parser inside spdx-satisfies rejects
+// lowercase ones (unlike spdx-expression-parse v4), breaking allow/deny checks
+const operators = ['AND', 'OR', 'WITH'];
+const canonicalTokens = new Map([...deprecated_1.default, ...spdx_license_ids_1.default, ...spdx_exceptions_1.default, ...operators].map(id => [id.toLowerCase(), id]));
+const licenseTokenRegex = /[\w.-]+/g;
+// fixes the casing of known license IDs, e.g. `bsd-3-clause` becomes
+// `BSD-3-Clause`. Some registries (like pub.dev) report license IDs in
+// lowercase, which the case-sensitive SPDX parser rejects
+function normalizeLicenseCase(spdxExpr) {
+    return spdxExpr.replace(licenseTokenRegex, token => { var _a; return (_a = canonicalTokens.get(token.toLowerCase())) !== null && _a !== void 0 ? _a : token; });
 }
 
 
